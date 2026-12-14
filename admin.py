@@ -4,6 +4,7 @@ import io
 import math
 import os
 import re
+import secrets
 import threading
 import time
 import requests
@@ -1052,6 +1053,47 @@ def api_alertas_urgentes():
                                                     "confirmado_por", "timestamp")}
                             | {"etiqueta": EVENT_LABELS.get(e["type"], e["type"])})
     return jsonify(urgentes[:10])
+
+
+# ═══════════════════════════════════════
+#  ALARMA WI-FI: un ESP32 con LEDs y buzzer que consulta al servidor (firmware/esp32_wifi_alarma)
+# ═══════════════════════════════════════
+
+ALARMA_SEGUNDOS = 20   # una alerta mantiene la alarma prendida este tiempo (ALARMA_SEGUNDOS la cambia)
+
+
+def estado_de_alarma(eventos, ahora, ventana_s):
+    """Qué tiene que mostrar la alarma: la alerta más reciente de los últimos ventana_s segundos
+    que nadie revisó todavía. Los eventos vienen del más nuevo al más viejo (data_store)."""
+    desde = ahora.timestamp() - ventana_s
+    for e in eventos:
+        try:
+            momento = datetime.fromisoformat(e["timestamp"]).timestamp()
+        except (KeyError, ValueError, TypeError):
+            continue
+        if momento < desde:
+            break
+        if e.get("type") in ALERT_TYPES and not e.get("feedback"):
+            return {"estado": "alerta", "id": e.get("id"), "tipo": e["type"],
+                    "etiqueta": EVENT_LABELS.get(e["type"], e["type"]), "camara": e.get("camera", ""),
+                    "hace_s": max(0, int(ahora.timestamp() - momento))}
+    return {"estado": "ok"}
+
+
+@admin_bp.route("/api/alarma")
+def api_alarma():
+    """La consulta la alarma Wi-Fi cada pocos segundos con el token de ALARMA_TOKEN (sin sesión).
+    Responde {"estado": "ok"} o {"estado": "alerta", "id", "tipo", "etiqueta", "camara", "hace_s"}."""
+    esperado = os.environ.get("ALARMA_TOKEN", "")
+    if not esperado:
+        return jsonify({"error": "Alarma Wi-Fi apagada: falta ALARMA_TOKEN en el servidor"}), 503
+    if not secrets.compare_digest(_token_del_equipo().encode(), esperado.encode()):
+        return jsonify({"error": "Token de alarma inválido"}), 401
+    try:
+        ventana = max(5, min(600, int(os.environ.get("ALARMA_SEGUNDOS", ALARMA_SEGUNDOS))))
+    except ValueError:
+        ventana = ALARMA_SEGUNDOS
+    return jsonify(estado_de_alarma(data_store.load_events(), datetime.now(), ventana))
 
 
 @admin_bp.route("/api/events/<event_id>/feedback", methods=["POST"])
