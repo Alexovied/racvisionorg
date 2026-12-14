@@ -433,6 +433,7 @@
             const faces = data.faces || [];
             ultimasCaras = faces;
 
+            const ocupadas = [];   // franjas de etiquetas ya dibujadas: dos caras juntas no se tapan
             faces.forEach(face => {
                 const et = EPP.etiqueta(face, MIN_CONFIDENCE, faces.length === 1 ? seguimiento.ventanas.chaleco.estado : null);
                 if (!et || !face.bbox) return;
@@ -445,7 +446,8 @@
                 overlayCtx.shadowBlur = 0;
                 overlayCtx.font = "bold 16px Outfit, sans-serif";
                 // Etiqueta sobre una franja del color del recuadro: se lee sobre cualquier fondo
-                const ty = Math.max(y - 28, 0), tw = overlayCtx.measureText(et.texto).width + 14;
+                const tw = overlayCtx.measureText(et.texto).width + 14;
+                const ty = EPP.lugarEtiqueta(ocupadas, x - 2, y, tw, 26, overlay.height);
                 overlayCtx.fillStyle = et.color;
                 overlayCtx.fillRect(x - 2, ty, tw, 26);
                 overlayCtx.fillStyle = "#FFFFFF";
