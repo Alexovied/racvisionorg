@@ -1059,24 +1059,37 @@ def api_alertas_urgentes():
 #  ALARMA WI-FI: un ESP32 con LEDs y buzzer que consulta al servidor (firmware/esp32_wifi_alarma)
 # ═══════════════════════════════════════
 
-ALARMA_SEGUNDOS = 20   # una alerta mantiene la alarma prendida este tiempo (ALARMA_SEGUNDOS la cambia)
+ALARMA_SEGUNDOS = 20    # una alerta suelta mantiene la alarma prendida este tiempo (ALARMA_SEGUNDOS)
+ALARMA_MAX_S = 300      # sin casco/chaleco: sigue sonando hasta el "con_casco" de esa cámara, como mucho esto
+EPP_TIPOS = ("sin_casco", "sin_chaleco")
 
 
-def estado_de_alarma(eventos, ahora, ventana_s):
-    """Qué tiene que mostrar la alarma: la alerta más reciente de los últimos ventana_s segundos
-    que nadie revisó todavía. Los eventos vienen del más nuevo al más viejo (data_store)."""
-    desde = ahora.timestamp() - ventana_s
+def estado_de_alarma(eventos, ahora, ventana_s, maximo_s=ALARMA_MAX_S):
+    """Qué tiene que mostrar la alarma. Los eventos vienen del más nuevo al más viejo (data_store).
+    - Una falta de EPP sigue vigente hasta que esa cámara registra "con_casco" (todos con EPP)
+      o pasan maximo_s; así la alarma no se calla mientras la persona siga sin casco.
+    - Cualquier otra alerta (caída, SOS...) dura ventana_s.
+    - Una alerta que alguien ya revisó en el panel no cuenta."""
+    ahora_s = ahora.timestamp()
+    limite = ahora_s - max(ventana_s, maximo_s)
+    resueltas = set()   # cámaras que ya avisaron "con_casco" después
     for e in eventos:
         try:
             momento = datetime.fromisoformat(e["timestamp"]).timestamp()
         except (KeyError, ValueError, TypeError):
             continue
-        if momento < desde:
+        if momento < limite:
             break
-        if e.get("type") in ALERT_TYPES and not e.get("feedback"):
-            return {"estado": "alerta", "id": e.get("id"), "tipo": e["type"],
-                    "etiqueta": EVENT_LABELS.get(e["type"], e["type"]), "camara": e.get("camera", ""),
-                    "hace_s": max(0, int(ahora.timestamp() - momento))}
+        tipo, camara, edad = e.get("type"), e.get("camera", ""), ahora_s - momento
+        if tipo == "con_casco":
+            resueltas.add(camara)
+            continue
+        if tipo not in ALERT_TYPES or e.get("feedback"):
+            continue
+        vigente = edad <= ventana_s or (tipo in EPP_TIPOS and camara not in resueltas and edad <= maximo_s)
+        if vigente:
+            return {"estado": "alerta", "id": e.get("id"), "tipo": tipo,
+                    "etiqueta": EVENT_LABELS.get(tipo, tipo), "camara": camara, "hace_s": max(0, int(edad))}
     return {"estado": "ok"}
 
 

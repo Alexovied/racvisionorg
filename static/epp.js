@@ -22,7 +22,9 @@ const EPP = (() => {
     // (cara muy cerca de la cámara). Pasarlo solo con una persona a la vista.
     function etiqueta(c, minConf, chalecoDecidido = null) {
         const e = evaluar(c, minConf);
-        if (!e.chaleco) e.chaleco = chalecoDecidido;
+        // Con una sola persona manda la ventana de votos: el chaleco de un frame suelto va y viene
+        // (torso visible o no) y la etiqueta saltaba entre "SIN CASCO" y "SIN CASCO · SIN CHALECO"
+        if (chalecoDecidido) e.chaleco = chalecoDecidido;
         if (!e.casco && !e.chaleco) return null;
         const partes = [];
         if (e.casco && e.chaleco === 'ok' && e.casco === 'ok') partes.push('CASCO Y CHALECO');

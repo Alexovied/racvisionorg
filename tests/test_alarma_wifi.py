@@ -54,8 +54,8 @@ def test_reglas_de_la_ventana():
                _ev("hombre_caido", 5, ahora), _ev("sin_casco", 8, ahora)]
     r = admin.estado_de_alarma(eventos, ahora, 20)
     assert (r["tipo"], r["hace_s"]) == ("hombre_caido", 5)
-    # vieja: ya pasó
-    assert admin.estado_de_alarma([_ev("sin_casco", 30, ahora)], ahora, 20) == {"estado": "ok"}
+    # otra alerta vieja: ya pasó
+    assert admin.estado_de_alarma([_ev("hombre_caido", 30, ahora)], ahora, 20) == {"estado": "ok"}
     # alguien ya la revisó en el panel: se calla
     revisada = _ev("sin_casco", 3, ahora, feedback={"veredicto": "falsa"})
     assert admin.estado_de_alarma([revisada], ahora, 20) == {"estado": "ok"}
@@ -64,3 +64,16 @@ def test_reglas_de_la_ventana():
 def test_no_pide_csrf_ni_sesion(flask_app, con_token, tmp_data, monkeypatch):
     monkeypatch.setitem(flask_app.app.config, "WTF_CSRF_ENABLED", True)
     assert _pedir(flask_app.app.test_client()).status_code == 200
+
+
+def test_sin_casco_sigue_sonando_hasta_que_se_lo_pone():
+    ahora = datetime.now()
+    # la persona sigue sin casco: la alarma no se calla a los 20 s
+    assert admin.estado_de_alarma([_ev("sin_casco", 90, ahora)], ahora, 20)["estado"] == "alerta"
+    # se puso el casco en esa cámara: se apaga
+    assert admin.estado_de_alarma([_ev("con_casco", 5, ahora), _ev("sin_casco", 90, ahora)], ahora, 20) == {"estado": "ok"}
+    # el "con_casco" de otra cámara no la apaga
+    otra = dict(_ev("con_casco", 5, ahora), camera="Depósito")
+    assert admin.estado_de_alarma([otra, _ev("sin_casco", 90, ahora)], ahora, 20)["estado"] == "alerta"
+    # tope: a los 5 minutos se calla sola
+    assert admin.estado_de_alarma([_ev("sin_casco", 400, ahora)], ahora, 20) == {"estado": "ok"}

@@ -5,6 +5,7 @@
  * (GET /admin/api/alarma con el token de ALARMA_TOKEN) y la muestra:
  *   - LED verde fijo:      todo en orden, conectado al servidor
  *   - LED rojo + pitidos:  alguien sin casco, sin chaleco, hombre caído, SOS...
+ *     (suena mientras dure la alerta: sin casco, hasta que se lo pone)
  *   - LED verde titilando: sin Wi-Fi o sin respuesta del servidor
  *
  * No hace falta la PC: funciona con cualquier fuente USB y la red Wi-Fi.
@@ -32,7 +33,7 @@ const int PIN_BUZZER    = 23;
 
 // ─── Ajustes ───────────────────────────────────────────────────────────────
 const unsigned long CONSULTA_MS   = 2000;   // cada cuánto pregunta al servidor
-const unsigned long PITIDOS_MS    = 3000;   // cuánto suena el buzzer por alerta nueva
+const unsigned long PITIDOS_MS    = 0;      // 0 = suena toda la alerta; si no, ms por alerta nueva
 const int           TONO_HZ       = 2700;   // sirve para buzzer activo y pasivo
 
 bool alerta = false;
@@ -123,9 +124,9 @@ void mostrar() {
   }
   digitalWrite(PIN_LED_VERDE, alerta ? LOW : HIGH);
   digitalWrite(PIN_LED_ROJO, alerta ? HIGH : LOW);
-  // pitidos cortos (200 ms sí, 200 ms no) mientras dura la alerta nueva
+  // pitidos cortos (200 ms sí, 200 ms no) mientras dura la alerta
   static bool sonando = false;
-  bool debe = alerta && ahora < sonarHasta && (ahora / 200) % 2 == 0;
+  bool debe = alerta && (PITIDOS_MS == 0 || ahora < sonarHasta) && (ahora / 200) % 2 == 0;
   if (debe != sonando) {
     sonando = debe;
     if (debe) tone(PIN_BUZZER, TONO_HZ); else noTone(PIN_BUZZER);

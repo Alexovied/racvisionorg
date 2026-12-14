@@ -6,8 +6,7 @@ No necesita la PC conectada: alcanza con un cargador USB y Wi-Fi.
 | Qué ve | Qué significa |
 |---|---|
 | Verde fijo | Conectado, todo en orden |
-| Rojo + pitidos 3 s | Alerta nueva (sin casco, sin chaleco, hombre caído, SOS...) |
-| Rojo fijo | La alerta sigue vigente (dura `ALARMA_SEGUNDOS`, 20 s por defecto) |
+| Rojo + pitidos | Alerta: sin casco o sin chaleco suena hasta que se lo pone (tope 5 min); caída, SOS... 20 s |
 | Verde titilando | Sin Wi-Fi o el servidor no responde (mirar el monitor serie) |
 
 Una alerta que alguien ya revisó en el panel deja de prender la alarma.
