@@ -17,6 +17,7 @@
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
+#include "driver/gpio.h"
 
 // ─── Lo que hay que completar ──────────────────────────────────────────────
 const char* WIFI_SSID  = "NOMBRE_DE_TU_WIFI";
@@ -30,6 +31,9 @@ const char* TOKEN      = "PEGAR_ACA_EL_TOKEN";
 const int PIN_LED_VERDE = 18;
 const int PIN_LED_ROJO  = 19;
 const int PIN_BUZZER    = 23;
+// true si los LEDs van directo al pin, sin resistencia: el pin entrega poca corriente
+// (unos 5 mA) y el LED no se quema. Con resistencia de 220-330 ohm, dejarlo en false.
+const bool LEDS_SIN_RESISTENCIA = false;
 
 // ─── Ajustes ───────────────────────────────────────────────────────────────
 const unsigned long CONSULTA_MS   = 2000;   // cada cuánto pregunta al servidor
@@ -138,6 +142,10 @@ void setup() {
   pinMode(PIN_LED_VERDE, OUTPUT);
   pinMode(PIN_LED_ROJO, OUTPUT);
   pinMode(PIN_BUZZER, OUTPUT);
+  if (LEDS_SIN_RESISTENCIA) {
+    gpio_set_drive_capability((gpio_num_t)PIN_LED_VERDE, GPIO_DRIVE_CAP_0);
+    gpio_set_drive_capability((gpio_num_t)PIN_LED_ROJO, GPIO_DRIVE_CAP_0);
+  }
   delay(300);
   Serial.println("\nAlarma Wi-Fi RAC Vision");
   probarPines();
