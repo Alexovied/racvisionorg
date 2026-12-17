@@ -22,7 +22,9 @@ const EPP = (() => {
     // (cara muy cerca de la cámara). Pasarlo solo con una persona a la vista.
     function etiqueta(c, minConf, chalecoDecidido = null) {
         const e = evaluar(c, minConf);
-        if (!e.chaleco) e.chaleco = chalecoDecidido;
+        // Con una sola persona manda la ventana de votos: el chaleco de un frame suelto va y viene
+        // (torso visible o no) y la etiqueta saltaba entre "SIN CASCO" y "SIN CASCO · SIN CHALECO"
+        if (chalecoDecidido) e.chaleco = chalecoDecidido;
         if (!e.casco && !e.chaleco) return null;
         const partes = [];
         if (e.casco && e.chaleco === 'ok' && e.casco === 'ok') partes.push('CASCO Y CHALECO');
@@ -136,6 +138,17 @@ const EPP = (() => {
         return [...new Set(nombres)].join(', ');
     }
 
+    // Altura (y) de la franja de una etiqueta sin pisar las que ya se dibujaron en este cuadro.
+    // ocupadas: [x, y, ancho, alto] de las anteriores (se agrega la nueva). Primero arriba del
+    // recuadro; si choca, va bajando de a una franja (dos caras juntas no se tapan el nombre).
+    function lugarEtiqueta(ocupadas, x, y, ancho, alto, altoLienzo) {
+        const choca = ty => ocupadas.some(([ox, oy, ow, oh]) => x < ox + ow && ox < x + ancho && ty < oy + oh && oy < ty + alto);
+        let ty = Math.max(y - alto - 2, 0);
+        for (let i = 0; i < 12 && choca(ty); i++) ty = Math.min(ty + alto + 2, Math.max(0, altoLienzo - alto));
+        ocupadas.push([x, ty, ancho, alto]);
+        return ty;
+    }
+
     // Confianza de referencia para el registro de una alerta o un OK
     function confianza(caras, elemento, estado, minConf) {
         const c = caras.find(x => evaluar(x, minConf)[elemento] === estado);
@@ -152,5 +165,5 @@ const EPP = (() => {
         return [Math.min(1, Math.max(0, (x + w / 2) / ancho)), Math.min(1, Math.max(0, (y + h / 2) / alto))];
     }
 
-    return { etiqueta, seguimiento, enFalta, confianza, evaluar, posicion };
+    return { etiqueta, seguimiento, enFalta, confianza, evaluar, posicion, lugarEtiqueta };
 })();

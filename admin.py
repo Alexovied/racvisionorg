@@ -4,6 +4,7 @@ import io
 import math
 import os
 import re
+import secrets
 import threading
 import time
 import requests
@@ -1052,6 +1053,60 @@ def api_alertas_urgentes():
                                                     "confirmado_por", "timestamp")}
                             | {"etiqueta": EVENT_LABELS.get(e["type"], e["type"])})
     return jsonify(urgentes[:10])
+
+
+# ═══════════════════════════════════════
+#  ALARMA WI-FI: un ESP32 con LEDs y buzzer que consulta al servidor (firmware/esp32_wifi_alarma)
+# ═══════════════════════════════════════
+
+ALARMA_SEGUNDOS = 20    # una alerta suelta mantiene la alarma prendida este tiempo (ALARMA_SEGUNDOS)
+ALARMA_MAX_S = 300      # sin casco/chaleco: sigue sonando hasta el "con_casco" de esa cámara, como mucho esto
+EPP_TIPOS = ("sin_casco", "sin_chaleco")
+
+
+def estado_de_alarma(eventos, ahora, ventana_s, maximo_s=ALARMA_MAX_S):
+    """Qué tiene que mostrar la alarma. Los eventos vienen del más nuevo al más viejo (data_store).
+    - Una falta de EPP sigue vigente hasta que esa cámara registra "con_casco" (todos con EPP)
+      o pasan maximo_s; así la alarma no se calla mientras la persona siga sin casco.
+    - Cualquier otra alerta (caída, SOS...) dura ventana_s.
+    - Una alerta que alguien ya revisó en el panel no cuenta."""
+    ahora_s = ahora.timestamp()
+    limite = ahora_s - max(ventana_s, maximo_s)
+    resueltas = set()   # cámaras que ya avisaron "con_casco" después
+    for e in eventos:
+        try:
+            momento = datetime.fromisoformat(e["timestamp"]).timestamp()
+        except (KeyError, ValueError, TypeError):
+            continue
+        if momento < limite:
+            break
+        tipo, camara, edad = e.get("type"), e.get("camera", ""), ahora_s - momento
+        if tipo == "con_casco":
+            resueltas.add(camara)
+            continue
+        if tipo not in ALERT_TYPES or e.get("feedback"):
+            continue
+        vigente = edad <= ventana_s or (tipo in EPP_TIPOS and camara not in resueltas and edad <= maximo_s)
+        if vigente:
+            return {"estado": "alerta", "id": e.get("id"), "tipo": tipo,
+                    "etiqueta": EVENT_LABELS.get(tipo, tipo), "camara": camara, "hace_s": max(0, int(edad))}
+    return {"estado": "ok"}
+
+
+@admin_bp.route("/api/alarma")
+def api_alarma():
+    """La consulta la alarma Wi-Fi cada pocos segundos con el token de ALARMA_TOKEN (sin sesión).
+    Responde {"estado": "ok"} o {"estado": "alerta", "id", "tipo", "etiqueta", "camara", "hace_s"}."""
+    esperado = os.environ.get("ALARMA_TOKEN", "")
+    if not esperado:
+        return jsonify({"error": "Alarma Wi-Fi apagada: falta ALARMA_TOKEN en el servidor"}), 503
+    if not secrets.compare_digest(_token_del_equipo().encode(), esperado.encode()):
+        return jsonify({"error": "Token de alarma inválido"}), 401
+    try:
+        ventana = max(5, min(600, int(os.environ.get("ALARMA_SEGUNDOS", ALARMA_SEGUNDOS))))
+    except ValueError:
+        ventana = ALARMA_SEGUNDOS
+    return jsonify(estado_de_alarma(data_store.load_events(), datetime.now(), ventana))
 
 
 @admin_bp.route("/api/events/<event_id>/feedback", methods=["POST"])

@@ -162,6 +162,7 @@
         function dibujar(caras) {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             ctx.lineWidth = 3; ctx.font = '600 15px Outfit, sans-serif';
+            const ocupadas = [];   // franjas de etiquetas ya dibujadas: dos caras juntas no se tapan
             for (const c of caras) {
                 const et = EPP.etiqueta(c, MIN_CONFIDENCE, caras.length === 1 ? seguimiento.ventanas.chaleco.estado : null);
                 if (!et) continue;
@@ -169,7 +170,8 @@
                 ctx.strokeStyle = ctx.fillStyle = et.color;
                 ctx.strokeRect(x, y, w, h);
                 // Etiqueta sobre una franja del color del recuadro: se lee sobre cualquier fondo
-                const ty = Math.max(y - 26, 0), tw = ctx.measureText(et.texto).width + 12;
+                const tw = ctx.measureText(et.texto).width + 12;
+                const ty = EPP.lugarEtiqueta(ocupadas, x - 1.5, y, tw, 24, canvas.height);
                 ctx.fillRect(x - 1.5, ty, tw, 24);
                 ctx.fillStyle = '#FFFFFF';
                 ctx.fillText(et.texto, x + 5, ty + 17);
