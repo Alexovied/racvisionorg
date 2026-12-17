@@ -8,6 +8,7 @@ No necesita la PC conectada: alcanza con un cargador USB y Wi-Fi.
 | Verde fijo | Conectado, todo en orden |
 | Rojo + pitidos | Alerta: sin casco o sin chaleco suena hasta que se lo pone (tope 5 min); caída, SOS... 20 s |
 | Verde titilando | Sin Wi-Fi o el servidor no responde (mirar el monitor serie) |
+| Pulsador (GPIO21 a GND) | Calla el buzzer de la alerta actual; el rojo sigue prendido |
 
 Una alerta que alguien ya revisó en el panel deja de prender la alarma.
 

@@ -9,6 +9,7 @@
  *   - LED verde titilando: sin Wi-Fi o sin respuesta del servidor
  *
  * No hace falta la PC: funciona con cualquier fuente USB y la red Wi-Fi.
+ * Pulsador (GPIO21 a GND): calla el buzzer de la alerta actual; el rojo queda prendido.
  * Al arrancar prende verde, rojo y buzzer de a uno para comprobar los pines
  * (el monitor serie dice cuál es cuál).
  *
@@ -31,6 +32,7 @@ const char* TOKEN      = "PEGAR_ACA_EL_TOKEN";
 const int PIN_LED_VERDE = 18;
 const int PIN_LED_ROJO  = 19;
 const int PIN_BUZZER    = 23;
+const int PIN_BOTON     = 21;   // pulsador entre GPIO21 y GND: silencia el buzzer de la alerta actual
 // true si los LEDs van directo al pin, sin resistencia: el pin entrega poca corriente
 // (unos 5 mA) y el LED no se quema. Con resistencia de 220-330 ohm, dejarlo en false.
 const bool LEDS_SIN_RESISTENCIA = false;
@@ -45,6 +47,7 @@ bool conectado = false;
 String ultimaAlerta = "";
 unsigned long sonarHasta = 0;
 unsigned long ultimaConsulta = 0;
+bool silenciada = false;   // alguien apretó el pulsador: calla esta alerta (una nueva vuelve a sonar)
 
 void probarPines() {
   Serial.printf("Prueba: LED verde (GPIO %d)\n", PIN_LED_VERDE);
@@ -108,6 +111,7 @@ void consultar() {
     String id = campo(cuerpo, "id");
     if (id != ultimaAlerta) {   // alerta nueva: suena; la misma alerta no vuelve a sonar
       ultimaAlerta = id;
+      silenciada = false;
       sonarHasta = millis() + PITIDOS_MS;
       Serial.println("ALERTA: " + campo(cuerpo, "etiqueta") + " en " + campo(cuerpo, "camara"));
     }
@@ -130,7 +134,7 @@ void mostrar() {
   digitalWrite(PIN_LED_ROJO, alerta ? HIGH : LOW);
   // pitidos cortos (200 ms sí, 200 ms no) mientras dura la alerta
   static bool sonando = false;
-  bool debe = alerta && (PITIDOS_MS == 0 || ahora < sonarHasta) && (ahora / 200) % 2 == 0;
+  bool debe = alerta && !silenciada && (PITIDOS_MS == 0 || ahora < sonarHasta) && (ahora / 200) % 2 == 0;
   if (debe != sonando) {
     sonando = debe;
     if (debe) tone(PIN_BUZZER, TONO_HZ); else noTone(PIN_BUZZER);
@@ -142,6 +146,7 @@ void setup() {
   pinMode(PIN_LED_VERDE, OUTPUT);
   pinMode(PIN_LED_ROJO, OUTPUT);
   pinMode(PIN_BUZZER, OUTPUT);
+  pinMode(PIN_BOTON, INPUT_PULLUP);
   if (LEDS_SIN_RESISTENCIA) {
     gpio_set_drive_capability((gpio_num_t)PIN_LED_VERDE, GPIO_DRIVE_CAP_0);
     gpio_set_drive_capability((gpio_num_t)PIN_LED_ROJO, GPIO_DRIVE_CAP_0);
@@ -156,6 +161,10 @@ void loop() {
   if (millis() - ultimaConsulta >= CONSULTA_MS) {
     ultimaConsulta = millis();
     consultar();
+  }
+  if (alerta && !silenciada && digitalRead(PIN_BOTON) == LOW) {
+    silenciada = true;   // el LED rojo sigue prendido mientras dure la alerta
+    Serial.println("Buzzer silenciado con el pulsador");
   }
   mostrar();
   delay(20);
